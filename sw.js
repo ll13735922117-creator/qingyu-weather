@@ -1,15 +1,21 @@
-const name='qingyu-weather-pages-254f961fe135'
+const name='qingyu-weather-pages-d3fdc6cad5f9'
 const root=new URL('./',self.registration.scope)
 const core=['./','app.webmanifest','favicon-64.png','apple-touch-icon.png','icon-192.png','icon-512.png','engine.js','place-search.js']
-const version='254f961fe135'
+const version='d3fdc6cad5f9'
 const key=path=>new URL(path,root).href
 async function prepare(){
  const bucket=await caches.open(name)
- const app=await fetch(root.href,{cache:'reload',redirect:'error'})
- if(!app.ok||!app.headers.get('content-type')?.includes('text/html')||!(await app.clone().text()).includes('qingyu-weather-pages-254f961fe135'))throw Error('Unexpected application page')
+ const valid=async app=>app.ok&&app.headers.get('content-type')?.includes('text/html')&&(await app.clone().text()).includes('qingyu-weather-pages-d3fdc6cad5f9')
+ let app=await fetch(root.href,{cache:'default',redirect:'error'})
+ if(!await valid(app)){
+   if(app.status===403)throw Error('Page not accessible')
+   app=await fetch(root.href,{cache:'no-cache',redirect:'error'})
+   if(!await valid(app))throw Error('Unexpected application page')
+ }
  await bucket.put(root.href,app)
  await Promise.all(core.slice(1).map(async file=>{
-   const res=await fetch(key(file),{cache:'reload'})
+   const url=key(file)+(file.endsWith('.js')?'?v='+version:'')
+   const res=await fetch(url,{cache:'default'})
    if(!res.ok||res.headers.get('content-type')?.includes('text/html'))throw Error('Asset not available '+file)
    await bucket.put(key(file),res)
  }))
@@ -43,7 +49,7 @@ self.addEventListener('fetch',e=>{
    return
  }
  if(url.searchParams.has('v')&&url.searchParams.get('v')!==version)return
- if(core.includes(file)||file==='world.bin'||/^atlas\/(?:0|[1-9]|1[0-6])\.bin$/.test(file)||/^art\/[a-z0-9-]+\.webp$/i.test(file)){
+ if(core.includes(file)||file==='world.bin'||/^atlas\/(?:bounds|0|[1-9]|1[0-6])\.bin$/.test(file)||/^art\/[a-z0-9-]+\.webp$/i.test(file)){
    // Return the stream immediately. Waiting for cache.put first stalls slow
    // connections and prevents the app from detecting network progress.
    let cached=Promise.resolve()
