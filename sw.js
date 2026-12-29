@@ -1,12 +1,12 @@
-const name='qingyu-weather-pages-13cb6514abcc'
+const name='qingyu-weather-pages-254f961fe135'
 const root=new URL('./',self.registration.scope)
 const core=['./','app.webmanifest','favicon-64.png','apple-touch-icon.png','icon-192.png','icon-512.png','engine.js','place-search.js']
-const version='13cb6514abcc'
+const version='254f961fe135'
 const key=path=>new URL(path,root).href
 async function prepare(){
  const bucket=await caches.open(name)
  const app=await fetch(root.href,{cache:'reload',redirect:'error'})
- if(!app.ok||!app.headers.get('content-type')?.includes('text/html')||!(await app.clone().text()).includes('qingyu-weather-pages-13cb6514abcc'))throw Error('Unexpected application page')
+ if(!app.ok||!app.headers.get('content-type')?.includes('text/html')||!(await app.clone().text()).includes('qingyu-weather-pages-254f961fe135'))throw Error('Unexpected application page')
  await bucket.put(root.href,app)
  await Promise.all(core.slice(1).map(async file=>{
    const res=await fetch(key(file),{cache:'reload'})
@@ -43,16 +43,21 @@ self.addEventListener('fetch',e=>{
    return
  }
  if(url.searchParams.has('v')&&url.searchParams.get('v')!==version)return
- if(core.includes(file)||file==='world.bin'||/^art\/[a-z0-9-]+\.webp$/i.test(file)){
-   e.respondWith((async()=>{
+ if(core.includes(file)||file==='world.bin'||/^atlas\/(?:0|[1-9]|1[0-6])\.bin$/.test(file)||/^art\/[a-z0-9-]+\.webp$/i.test(file)){
+   // Return the stream immediately. Waiting for cache.put first stalls slow
+   // connections and prevents the app from detecting network progress.
+   let cached=Promise.resolve()
+   const send=(async()=>{
      const bucket=await caches.open(name)
      const hit=await bucket.match(key(file))
      if(hit)return hit
      const response=await fetch(r)
      if(response.ok&&response.type!=='opaque'&&!response.redirected&&!response.headers.get('content-type')?.includes('text/html')){
-       try{await bucket.put(key(file),response.clone())}catch{}
+       cached=bucket.put(key(file),response.clone()).catch(()=>{})
      }
      return response
-   })())
+   })()
+   e.respondWith(send)
+   e.waitUntil(send.then(()=>cached,()=>{}))
  }
 })
